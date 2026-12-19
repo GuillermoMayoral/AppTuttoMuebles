@@ -13,12 +13,12 @@ El plan completo y vigente está en `Plan.md` (raíz del repositorio). Si algo d
 
 ## Stack decidido
 
-- Electron + React + TypeScript + Vite (Tailwind y una librería de componentes).
+- Electron + React + TypeScript + Vite. Estilos con Tailwind CSS (tema en su configuración y variables CSS); BEM solo como convención de nombres (ver "Convenciones de código").
 - Lógica en TypeScript (proceso principal de Electron). Validación con Zod.
 - Base de datos: SQLite (`better-sqlite3`), no MySQL.
 - Dinero: enteros en centavos, nunca decimales de punto flotante.
 - Importación de Excel: `exceljs`. Pruebas: Vitest. Empaquetado: `electron-builder` (Mac, sin firma de Apple).
-- Preguntar al usuario si su Mac es Apple Silicon o Intel antes del empaquetado.
+- La Mac del patrón y la del vendedor es Apple Silicon (arm64): empaquetar para `arm64`.
 
 ## Estructura
 
@@ -26,6 +26,24 @@ El plan completo y vigente está en `Plan.md` (raíz del repositorio). Si algo d
 - `sistema-salas/datos-origen/`: Excel y PDF originales. **Ignorada por git**; contiene costos, márgenes y datos bancarios. Nunca copiar su contenido a archivos versionados, a logs ni a ejemplos.
 - `sistema-salas/docs/`: notas técnicas.
 - La base de datos real y las copias de respaldo viven fuera del repositorio (carpeta de datos de la aplicación del sistema) y no se versionan.
+
+## Convenciones de código
+
+**Arquitectura modular**
+- Tres capas separadas: `main/` (Electron, acceso a archivos y base de datos), `preload/` (puente seguro, único punto de comunicación) y `renderer/` (React). El renderer nunca toca la base de datos ni el sistema de archivos directamente; todo pasa por canales IPC tipados.
+- La lógica de negocio (cadena de ganancias, rangos de tela, redondeo, costos de receta) vive en un módulo `core/` de funciones puras, sin dependencias de Electron, React ni la base de datos. Así se prueba con Vitest sin abrir la app.
+- Organización por funcionalidad, no por tipo de archivo: `features/materiales`, `features/telas`, `features/productos`, `features/listas-precios`, `features/pedidos`, `features/historial`. Cada una agrupa sus componentes, hooks, acceso a datos y estilos, y expone solo lo necesario desde su `index.ts`.
+- Una feature no importa los archivos internos de otra; solo su `index.ts`. Lo compartido va en `shared/` (tipos, utilidades, componentes de interfaz genéricos).
+- Acceso a datos con repositorios (una clase o módulo por tabla) y migraciones numeradas. Ningún SQL suelto dentro de componentes.
+- TypeScript estricto, sin `any`. Los tipos compartidos entre `main` y `renderer` se definen una sola vez. ESLint y Prettier configurados desde el inicio.
+- Archivos y funciones pequeños, con una sola responsabilidad. Nombres de dominio en español (`lista-precios`, `pedido`, `tela`), nombres técnicos en inglés.
+
+**Estilos: Tailwind + BEM como nombres**
+- El aspecto se define con clases de utilidad de Tailwind. Cada elemento relevante lleva además una clase BEM semántica que sirve como identificador legible, para pruebas y depuración, no para estilos: `bloque__elemento--modificador`, en minúsculas y con guiones. Ejemplo: `<div className="product-card flex gap-4 rounded-lg p-4">` y `<span className="product-card__price--manual text-amber-700">`.
+- Un bloque BEM por componente. Un solo nivel de elemento: `block__element`, nunca `block__element__subelement`.
+- Si un patrón de utilidades se repite en varios sitios, se extrae a un componente de React o a una clase de componente (`@layer components` con `@apply`), no se copia.
+- Los ids solo sirven para enlazar `label`/`for`, `aria-*` y anclas, con la misma nomenclatura BEM (`product-form__name`). No se estiliza por id.
+- Colores, espacios y tipografía salen del tema de Tailwind; sin valores escritos a mano en los componentes (`text-[#a1b2c3]`, `p-[13px]`).
 
 ## Reglas de negocio decididas
 
